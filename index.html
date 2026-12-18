@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strata anatomy atlas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Explore the human body in 3D, from skin to skeleton. Works offline.">
+<meta name="theme-color" content="#0d0a11">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1><img src="icons/icon-192.png" alt="" width="34" height="34">Strata</h1>
+  <nav aria-label="Mode">
+    <button id="m-explore" aria-pressed="true">Explore</button><button id="m-close" aria-pressed="false">Close-ups</button><button id="m-move" aria-pressed="false">Move</button><button id="m-quiz" aria-pressed="false">Quiz</button>
+  </nav>
+  <div id="find">
+    <input id="q" type="search" placeholder="Search, for example kneecap" aria-label="Search the body" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hits">
+    <ul id="hits" role="listbox" hidden></ul>
+  </div>
+  <button id="big" aria-pressed="false">Big view</button>
+  <button id="tour">Guided tour</button>
+</header>
+
+<main>
+  <section id="left" aria-label="Layers">
+    <div data-mode="explore">
+      <h2>Peel back</h2>
+      <div id="depths"></div><p id="depthname"></p>
+      <h2>Systems</h2>
+      <ul id="systems"></ul>
+      <button id="combine" aria-pressed="false">Combine systems</button>
+      <div id="savedbox" hidden><h2>Saved parts</h2><ul id="saved"></ul></div>
+    </div>
+    <div data-mode="close" hidden><h2>Close-ups</h2><ul id="closeups"></ul></div>
+    <div data-mode="move" hidden><h2>Move the body</h2><ul id="moves"></ul><p class="tip">Drag the arm, leg or jaw itself, or use the slider under the body.</p></div>
+    <div data-mode="quiz" hidden><h2>Choose a quiz</h2><ul id="quizzes"></ul><p class="tip">Ten questions. Turn the body, then press the right part. You get two tries at each.</p></div>
+  </section>
+
+  <section id="stage" aria-label="3D body">
+    <canvas id="gl" tabindex="0" aria-label="3D model of the human body. Drag to turn, scroll to zoom, press a part to learn about it."></canvas>
+    <svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
+    <div id="lens" hidden></div><div id="split" hidden role="slider" tabindex="0" aria-label="Split position" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div id="tipbox" hidden></div>
+    <div id="banner" hidden></div>
+    <div id="load"><p>Loading the body</p><div><i></i></div></div>
+    <div id="hello" hidden><p id="hellotext"></p><div class="acts"><button id="install" class="main" hidden>Install app</button><button id="hellox">Got it</button></div></div>
+    <div id="peel" data-mode="explore"></div>
+    <div id="cap" hidden></div>
+    <div id="mover" data-mode="move" hidden><button id="go" aria-pressed="false">Play</button><input id="ang" type="range" aria-label="Movement"><output id="deg"></output></div>
+    <div id="outbar" hidden><span>Drag to turn it</span><button id="back">Put it back</button></div>
+    <button id="unbig" hidden>Show menus</button>
+    <div id="view">
+      <button data-v="front">Front</button><button data-v="back">Back</button><button data-v="left">Left</button><button data-v="right">Right</button>
+      <button id="spin" aria-pressed="false">Spin</button><span></span><button data-z="0.8" aria-label="Zoom in">+</button><button data-z="1.25" aria-label="Zoom out">−</button><button id="reset">Reset</button>
+    </div>
+  </section>
+
+  <section id="right" aria-label="Details">
+    <div id="info"></div>
+    <div id="tools">
+      <div data-mode="explore">
+        <h2>Compare</h2>
+        <div class="seg" id="modes"><button data-c="0" aria-pressed="true">Off</button><button data-c="1" aria-pressed="false">X-ray lens</button><button data-c="2" aria-pressed="false">Split</button></div>
+        <label class="row" id="withrow" hidden>Reveal <select id="with"></select></label>
+      </div>
+      <div id="live" hidden>
+        <label class="row" id="ratebox">Heart rate <input id="rate" type="range" min="40" max="180" value="72"><output id="bpm">72</output></label>
+        <label class="row" id="cutbox">Cut depth <input id="cut" type="range" min="0" max="100" value="50"></label>
+        <div class="acts"><button id="play" aria-pressed="true">Pause</button><button id="sound" aria-pressed="false">Heart sound</button></div>
+        <div class="acts" id="groups"></div>
+      </div>
+      <label class="row" id="apartbox">Separate <input id="apart" type="range" min="0" max="100" value="0"></label>
+      <div data-mode="explore"><h2>Go to</h2><div id="regions"></div></div>
+    </div>
+    <details><summary>About and credits</summary>
+      <p class="acts"><button id="look">Light background</button><button id="install2" hidden>Install app</button></p><p id="offline" hidden></p>
+      <p>A learning aid, not a tool for diagnosis. It shows one reference adult male body, and real bodies vary.</p>
+      <p>3D models adapted from <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a> by Gauthier Kervyn and contributors, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, which builds on BodyParts3D, © The Database Center for Life Science. The kidneys come from <a href="https://lifesciencedb.jp/bp3d/" target="_blank" rel="noopener">BodyParts3D</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Meshes were simplified, recoloured and repacked. The adapted model data stays under CC BY-SA 4.0.</p>
+      <p>Keys: F big view, / search, 1 to 5 peel, H hide, I isolate, Esc clear, arrows turn and zoom.</p>
+    </details>
+  </section>
+</main>
+<div id="tabs"><button data-t="left" aria-pressed="true">Layers</button><button data-t="right" aria-pressed="false">Details</button><button data-t="" aria-pressed="false">Body</button></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

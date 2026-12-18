@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<rect width="512" height="512" rx="112" fill="#1d1522"/>
+<g transform="translate(256 256) scale(0.92) translate(-256 -256)">
+<clipPath id="b"><path d="M256 62c-58 0-96 43-96 104 0 42 17 80 44 101v34c-12 16-118 26-136 78-8 24-10 54-10 84h396c0-30-2-60-10-84-18-52-124-62-136-78v-34c27-21 44-59 44-101 0-61-38-104-96-104z"/></clipPath>
+<g clip-path="url(#b)"><g transform="rotate(38 256 256)"><rect x="-200" y="-200" width="372" height="912" fill="#c98a5f"/><rect x="172" y="-200" width="76" height="912" fill="#d8362f"/><rect x="248" y="-200" width="70" height="912" fill="#3f7ae0"/><rect x="318" y="-200" width="70" height="912" fill="#ee9a82"/><rect x="388" y="-200" width="400" height="912" fill="#f6ecd4"/></g>
+</g></g></svg>

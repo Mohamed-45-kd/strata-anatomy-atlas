@@ -1,0 +1,25 @@
+{
+  "name": "Strata anatomy atlas",
+  "short_name": "Strata",
+  "description": "Explore the human body in 3D, from skin to skeleton. Works offline.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d0a11",
+  "theme_color": "#0d0a11",
+  "categories": ["education", "medical"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Beating heart", "url": "./#beating-heart", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Quiz", "url": "./#quiz", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "icons/screen-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Muscles, with the layer list" },
+    { "src": "icons/screen-phone.png", "sizes": "390x800", "type": "image/png", "form_factor": "narrow", "label": "Strata on a phone" }
+  ]
+}
