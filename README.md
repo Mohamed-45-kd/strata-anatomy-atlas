@@ -2,6 +2,20 @@
 
 A 3D atlas of the human body that runs in any modern browser. Plain HTML, CSS and JavaScript modules with Three.js. There is no build step and no server code.
 
+## Ask AI: the 3D tutor
+
+Press **Ask AI** and ask anything about the body, in any language, by typing or speaking. The tutor answers by teaching on the model itself: it peels the body to the right layer, turns the camera, lights up the exact structures, opens a living close-up (beating heart, breathing chest) when that explains it best, and reads each step aloud. Every lesson ends with a quiz where you find the parts on the body, and follow-up questions to keep going.
+
+- **Three levels:** Kids, School and University change the depth of the explanation.
+- **Teachers:** Share lesson copies a link that holds the whole lesson, so a class can open it with no account and no server.
+- **Offline:** four ready lessons (heart, knee, breathing, and one in Somali) play with no internet. Lessons you have asked for are kept on the device.
+- **Grounded in the model:** the AI may only point at the 1,626 structure names that exist in the 3D body (`api/_catalog.mjs`). The server checks every name before a lesson is sent, so a step never lands on nothing.
+- **Safe by design:** it teaches, it does not diagnose. Personal symptoms get general anatomy plus a reminder to see a doctor or nurse, and off-topic questions are turned down kindly.
+
+How it works: `api/ask.mjs` (a Vercel function) sends the question to Google Gemini with a strict JSON schema (`api/_lesson.mjs`). The lesson comes back as steps of layer, region, view, close-up and parts, which the existing guided-tour engine in `app.js` plays.
+
+To switch it on, add `GEMINI_API_KEY` in the Vercel project settings (Settings > Environment Variables). `GEMINI_MODEL` is optional. Try it locally with `GEMINI_API_KEY=... node tools/dev.mjs`, or with `FAKE_AI=1 node tools/dev.mjs` to test the interface with no key. After changing data/, run `node tools/make-catalog.mjs`.
+
 ## Run it
 
     npx serve .        (or: python3 -m http.server)
@@ -34,6 +48,8 @@ Every structure, close-up and the quiz has its own link: `#left-femur`, `#beatin
 
 | File | What it holds |
 | --- | --- |
+| lessons.js | Ready-made lessons that play offline |
+| api/ | The AI tutor: endpoint, lesson schema and the list of structure names |
 | content.js | All teaching text: descriptions, everyday search words, close-ups, tour and quiz. Edit or translate this first. |
 | app.js | The interface |
 | viewer.js | 3D drawing, shaders and picking |

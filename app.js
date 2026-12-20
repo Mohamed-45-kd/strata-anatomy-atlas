@@ -1,6 +1,7 @@
 // The interface: layers, compare tools, search, details, close-ups, tour and quiz.
 import { Viewer } from './viewer.js';
 import { SYSTEMS, DEPTHS, REGIONS, ALIASES, NOTES, CLOSEUPS, TOUR, QUIZ, MOVES } from './content.js';
+import { SAMPLES } from './lessons.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -29,7 +30,7 @@ function keep(h) { saved = saved.includes(h) ? saved.filter(x => x !== h) : [...
 // A link such as #left-femur, #beating-heart or #quiz opens that view
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)); if (!h) return false; const c = CLOSEUPS.find(c => slug(c.name) === h), m = MOVES.find(m => slug(m.name) === h), p = !c && !m && bySlug(h);
-  if (h === 'quiz') $('#m-quiz').click(); else if (m) { setMode('move'); openMove(m); } else if (c) { setMode('close'); document.body.dataset.tab = ''; tab('left'); openClose(c); } else if (p) select(p, true); else return false; return true;
+  if (h.startsWith('lesson=')) { const l = unpack(h.slice(7)); if (!l) return false; playLesson(l); } else if (h === 'quiz') $('#m-quiz').click(); else if (m) { setMode('move'); openMove(m); } else if (c) { setMode('close'); document.body.dataset.tab = ''; tab('left'); openClose(c); } else if (p) select(p, true); else return false; return true;
 }
 addEventListener('hashchange', route);
 
@@ -44,7 +45,7 @@ function refresh() {
   v.apply(p => {
     let a = c ? closeHas(c, p) && !c.groups?.some(g => S.off.has(g[0]) && inGroup(g, p)) : S.on.has(p.sys); if (mv) a = lay.includes(p.sys) || (S.look < 3 && S.look > 0 && p.side < 3 && p.sys === 'muscles' && (team.work.test(p.name) || team.rest.test(p.name)) && (mv.id === 'jaw' || p.side !== 2)); if (S.hidden.has(p.id) || (S.only && !S.only.has(p.id))) a = false;
     const picked = sel.has(p.id); let ghost = 0;
-    if (picked && !c) a = true; if (by?.has(p.id) && !['fascia', 'skin'].includes(p.sys)) a = true;
+    if (picked && (!c || S.tour >= 0)) a = true; if (by?.has(p.id) && !['fascia', 'skin'].includes(p.sys)) a = true;
     if (GLASS.has(p.kind)) ghost = 1; if (c?.glass?.test(p.name)) ghost = 1; if (c?.back?.includes(p.sys)) ghost = 2; if (!c && S.ghost.has(p.sys)) ghost = 2; if ((S.faint || S.out || by) && sel.size && !mv) ghost = 2; if (by?.has(p.id) && !S.out) ghost = p.sys === 'fascia' ? 2 : veil && p.sys === 'muscles' ? 1 : 0;
     if (picked && !c?.glass?.test(p.name) && !c?.back?.includes(p.sys)) ghost = 0;
     return { a, b: !c && !quiz && !mv && S.compare && S.reveal === p.sys && !S.hidden.has(p.id), hi: picked ? 2 : mv && p.sys === 'muscles' && team.work.test(p.name) && (mv.id === 'jaw' || p.side !== 2) ? 1 : 0, ghost };
@@ -62,7 +63,7 @@ const lensR = () => Math.max(60, Math.min(v.w, v.h) * 0.19);
 const note = p => NOTES.find(([re]) => re.test(p.name))?.[1] || SYSTEMS[p.sys][1];
 const full = p => (p.side ? SIDE[p.side] + ' ' + (/^[A-Z]{2}|^[A-Z][a-z]+ [A-Z]\d/.test(p.name) ? p.name : p.name[0].toLowerCase() + p.name.slice(1)) : p.name);
 const size = p => { const d = Math.max(...p.hi.map((h, i) => h - p.lo[i])) * 100; return d >= 1 ? `${d.toFixed(d < 10 ? 1 : 0)} cm` : `${(d * 10).toFixed(0)} mm`; };
-const say = window.speechSynthesis ? t => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = 0.95; speechSynthesis.speak(u); return u; } : null;
+const say = window.speechSynthesis ? (t, lang = 'en-GB') => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = lang; u.rate = 0.95; speechSynthesis.speak(u); return u; } : null;
 const hush = () => say && speechSynthesis.cancel();
 const btn = (t, fn, on) => { const b = el('button', { textContent: t, onclick: fn }); if (on != null) b.setAttribute('aria-pressed', String(on)); return b; };
 function info() {
@@ -84,6 +85,7 @@ function info() {
   if (S.mode === 'move') acts.append(btn('Back to the movement', clear)); else acts.append(btn(S.out ? 'Put it back' : 'Take it out', () => out(!S.out), S.out));
   if (seen && S.mode !== 'move') acts.append(btn('See it move', () => openMove(seen, p)));
   acts.append(btn('Zoom to it', () => fly(S.sel)));
+  if (S.mode === 'explore' && S.tour < 0) acts.append(btn('Ask AI about it', () => askOpen(true, `What does the ${full(p).toLowerCase()} do?`)));
   const more = !!S.more; acts.append(btn(more ? 'Less' : 'More', () => { S.more = !more; info(); }, more));
   if (more) {
   acts.append(btn('Fade the rest', () => { S.faint = !S.faint; refresh(); info(); }, S.faint), btn('Isolate', isolate, !!S.only), btn('Hide', hide));
@@ -280,36 +282,114 @@ addEventListener('keydown', e => {
 });
 
 // ---------- guided tour ----------
-let voice = false; $('#tour').onclick = () => { setMode('explore'); $('#apart').value = 0; v.explode(0); setCompare(0); S.tour = 0; if (small.matches) tab(''); stop(); };
+let voice = false, STEPS = TOUR, lesson = null;
+$('#tour').onclick = () => { lesson = null; STEPS = TOUR; begin(); };
+function begin() { askOpen(false); setMode('explore'); $('#apart').value = 0; v.explode(0); setCompare(0); S.tour = 0; if (small.matches) tab(''); stop(); }
+const VIEWS = { front: [0.12, 0.05, 1], back: [-0.12, 0.05, -1], left: [1, 0.08, 0.25], right: [-1, 0.08, 0.25] };
+// A lesson step can open a close-up (beating heart, breathing chest...) without leaving the tour
+function stageClose(c) {
+  if (c) { S.mode = 'close'; document.body.dataset.view = 'close'; openClose(c); return; }
+  if (S.mode === 'close') { S.mode = 'explore'; document.body.dataset.view = 'explore'; S.close = null; live(null); labels([]); v.inset = 0; $('#apart').value = 0; v.explode(0); setHash(''); }
+}
+const findPart = ([sys, name, side]) => v.parts.filter(q => q.sys === sys && q.name === name && (!side || !q.side || q.side === side));
+const DEEP = { muscles: 1, arteries: 2, veins: 2, nerves: 2, lymph: 2, organs: 3, heart: 3, brain: 3, repro: 3, senses: 3, bones: 4, joints: 4, skin: 0, fascia: 1 };
 function stop() {
   document.body.toggleAttribute('data-tour', true);
-  const t = TOUR[S.tour], b = $('#banner'), last = S.tour === TOUR.length - 1; depth(t.depth); const p = t.pick && v.parts.find(q => q.sys === t.pick[0] && q.name === t.pick[1] && (!t.pick[2] || q.side === t.pick[2]));
-  if (p) { S.sel = v.parts.filter(q => q.sys === p.sys && q.name === p.name); S.faint = p.sys === 'nerves' || p.sys === 'arteries'; } refresh(); info();
-  const go = el('div', { className: 'go' }); if (S.tour) go.append(btn('Back', () => { S.tour--; stop(); })); const nx = btn(last ? 'Finish' : 'Next', () => { if (last) endTour(true); else { S.tour++; stop(); } }); nx.className = 'main'; go.append(nx);
-  if (say) go.append(btn(voice ? 'Stop voice' : 'Read aloud', () => { voice = !voice; voice ? stop() : (hush(), stop()); })); go.append(btn('Close', () => endTour(true)), el('span', { textContent: `${S.tour + 1} of ${TOUR.length}` }));
-  b.replaceChildren(el('b', { textContent: t.name }), el('p', { textContent: t.text }), go); b.hidden = false; v.look(REGIONS[t.at], t.dir); if (voice) say(t.text);
+  const t = STEPS[S.tour], b = $('#banner'), last = S.tour === STEPS.length - 1, c = t.closeup && CLOSEUPS.find(x => x.id === t.closeup);
+  stageClose(c); if (!c) depth(t.depth);
+  const picks = (t.picks || (t.pick ? [t.pick] : [])).flatMap(findPart);
+  if (picks.length) { S.sel = picks; S.faint = !c && picks.some(p => ['nerves', 'arteries', 'veins', 'heart', 'organs', 'brain', 'joints'].includes(p.sys)); if (!c) picks.forEach(p => { if (!S.on.has(p.sys)) { S.on.add(p.sys); S.faint = true; } }); }
+  refresh(); info();
+  const go = el('div', { className: 'go' }); if (S.tour) go.append(btn('Back', () => { S.tour--; stop(); }));
+  const nx = btn(last ? (lesson ? 'Finish' : 'Finish') : 'Next', () => { if (last) { lesson ? lessonEnd() : endTour(true); } else { S.tour++; stop(); } }); nx.className = 'main'; go.append(nx);
+  if (say) go.append(btn(voice ? 'Stop voice' : 'Read aloud', () => { voice = !voice; voice ? stop() : (hush(), stop()); }));
+  go.append(btn('Close', () => endTour(true)), el('span', { textContent: `${S.tour + 1} of ${STEPS.length}` }));
+  const head = lesson ? [el('small', { className: 'kicker', textContent: (lesson.ai ? 'AI lesson · ' : 'Lesson · ') + lesson.title, dir: 'auto' })] : [];
+  b.replaceChildren(...head, el('b', { textContent: t.name, dir: 'auto' }), el('p', { textContent: t.text, dir: 'auto' }), go); b.lang = lesson?.lang || 'en'; b.hidden = false;
+  const aim = picks.filter(p => p.side !== 2).length ? picks.filter(p => p.side !== 2) : picks;
+  if (c) { if (aim.length && c.id !== 'blood') fly(aim, c.dir, 2.6); }
+  else if (Array.isArray(t.at)) v.look(t.at, t.dir); else if (aim.length && t.zoom) fly(aim, t.dir, 2.2); else { const r = REGIONS[t.at] || REGIONS['Whole body']; v.look(lesson ? [...r.slice(0, 3), Math.min(0.885, r[3] * 1.7)] : r, t.dir); }
+  if (voice) say(t.text, lesson?.lang || 'en-GB');
 }
-function endTour(home) { document.body.removeAttribute('data-tour'); S.tour = -1; voice = false; hush(); $('#banner').hidden = true; if (home) { depth(1); v.look(REGIONS['Whole body'], [0.12, 0.04, 1]); } }
+function endTour(home) { document.body.removeAttribute('data-tour'); stageClose(null); S.tour = -1; voice = false; hush(); $('#banner').hidden = true; if (home) { depth(1); S.sel = []; S.faint = false; refresh(); info(); v.look(REGIONS['Whole body'], [0.12, 0.04, 1]); } }
+
+// ---------- AI lessons ----------
+// A lesson is a list of steps that the tour engine plays: layer, camera, parts to light up, optional close-up.
+const lessons = store.get('lessons', []);
+const toSteps = l => l.steps.map(s => ({ name: s.title, text: s.text, depth: s.depth, at: s.region, dir: VIEWS[s.view] || VIEWS.front, closeup: s.closeup || '', picks: s.parts.map(p => [p.system, p.name, p.side]), zoom: s.region !== 'Whole body' && s.parts.length > 0 && s.parts.length < 3 }));
+function playLesson(l) {
+  if (!l?.steps?.length) return; lesson = l; STEPS = toSteps(l);
+  if (l.ai && !lessons.some(x => x.title === l.title && x.question === l.question)) { lessons.unshift(l); lessons.length = Math.min(lessons.length, 12); store.set('lessons', lessons); myLessons(); }
+  begin();
+}
+function lessonEnd() {
+  const l = lesson, b = $('#banner'), go = el('div', { className: 'go' });
+  stageClose(null); depth(1); S.sel = []; S.faint = false; refresh(); info(); v.look(REGIONS['Whole body'], [0.12, 0.04, 1]);
+  if (l.quiz?.length) { const q = btn(`Take the quiz (${l.quiz.length})`, () => aiQuiz(l)); q.className = 'main'; go.append(q); }
+  go.append(btn('Watch again', () => playLesson(l)), btn('Share lesson', e => share(l, e.currentTarget)), btn('Close', () => endTour(true)));
+  const more = el('div', { className: 'chips' }, ...(l.followups || []).map(f => el('button', { textContent: f, dir: 'auto', onclick: () => ask(f) })));
+  b.replaceChildren(el('small', { className: 'kicker', textContent: 'Lesson finished' }), el('b', { textContent: l.title, dir: 'auto' }), ...(l.safety ? [el('p', { className: 'safety', textContent: l.safety, dir: 'auto' })] : []), el('p', { textContent: 'Test yourself on the body, share it with your class, or keep going.' }), go, ...(l.followups?.length ? [el('h4', { textContent: 'Ask next' }), more] : [])); b.hidden = false;
+}
+function aiQuiz(l) {
+  const items = l.quiz.map(x => [x.name, x.hint, x.name, DEEP[x.system] ?? 1, x.system]);
+  setMode('quiz'); startQuiz('lesson', { depth: 1, sys: [...new Set(l.quiz.map(x => x.system))], items });
+}
+// Lessons travel inside the link itself, so a teacher can send one to a class with no account and no server
+const pack = l => { const j = JSON.stringify({ ...l, ai: undefined }), u = new TextEncoder().encode(j); let bin = ''; u.forEach(x => { bin += String.fromCharCode(x); }); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+function unpack(t) { try { const bin = atob(t.replace(/-/g, '+').replace(/_/g, '/')), u = Uint8Array.from(bin, c => c.charCodeAt(0)), l = JSON.parse(new TextDecoder().decode(u)); l.ai = true; return l; } catch { return null; } }
+async function share(l, b) { const url = location.href.split('#')[0] + '#lesson=' + pack(l); try { if (navigator.share && mobile) await navigator.share({ title: l.title, text: 'A 3D anatomy lesson: ' + l.title, url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; } } catch { b.textContent = 'Could not copy'; } }
+
+const LEVEL_NAMES = { kids: 'Kids', school: 'School', university: 'University' };
+let level = store.get('level', 'school');
+function askOpen(on, text) {
+  const box = $('#askbox'); box.hidden = !on; $('#ask').setAttribute('aria-pressed', String(on)); document.body.toggleAttribute('data-ask', on);
+  if (on) { if (S.tour >= 0) endTour(false); if (S.mode !== 'explore') { setMode('explore'); refresh(); info(); v.look(REGIONS['Whole body'], [0.12, 0.04, 1]); } if (text != null) $('#aq').value = text; status(''); setTimeout(() => $('#aq').focus(), 50); }
+}
+$('#ask').onclick = () => askOpen($('#askbox').hidden); $('#askx').onclick = () => askOpen(false);
+$('#levels').append(...Object.entries(LEVEL_NAMES).map(([k, t]) => { const b = btn(t, () => { level = k; store.set('level', k); press($$('#levels button'), x => x.dataset.k === level); }, k === level); b.dataset.k = k; return b; }));
+$('#samples').append(...SAMPLES.map(l => el('li', {}, el('button', { onclick: () => { askOpen(false); playLesson({ ...l, ai: false }); } }, el('span', { textContent: l.question, dir: 'auto' }), el('small', { textContent: 'Ready · works offline' })))));
+function myLessons() { $('#minebox').hidden = !lessons.length; $('#mine').replaceChildren(...lessons.map(l => el('li', {}, el('button', { onclick: () => { askOpen(false); playLesson(l); } }, el('span', { textContent: l.title, dir: 'auto' }), el('small', { textContent: l.question, dir: 'auto' }))))); } myLessons();
+const status = (t, bad) => { const s = $('#astatus'); s.textContent = t; s.hidden = !t; s.classList.toggle('bad', !!bad); };
+let busy = false;
+async function ask(q) {
+  q = (q ?? $('#aq').value).trim(); if (q.length < 3 || busy) return; askOpen(true, q);
+  const pre = SAMPLES.find(l => l.question.toLowerCase() === q.toLowerCase()); if (pre) { askOpen(false); return playLesson({ ...pre, ai: false }); }
+  if (!navigator.onLine) return status('You are offline. The ready lessons below work without internet.', true);
+  busy = true; $('#ago').disabled = true; $('#askbox').setAttribute('aria-busy', 'true'); status('Planning your lesson on the body…');
+  const slow = setTimeout(() => status('Choosing the parts to show you…'), 3500);
+  try {
+    const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, level }) }), j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'The AI tutor could not answer just now.');
+    if (!j.ok) return status(j.message || 'Try a question about the human body.', true);
+    askOpen(false); playLesson({ ...j, ai: true });
+  } catch (e) { status(e.message + ' The ready lessons below still work.', true); }
+  finally { clearTimeout(slow); busy = false; $('#ago').disabled = false; $('#askbox').removeAttribute('aria-busy'); }
+}
+$('#askform').onsubmit = e => { e.preventDefault(); ask(); };
+$('#aq').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } if (e.key === 'Escape') askOpen(false); e.stopPropagation(); };
+// Speak the question in the device's language
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Rec) { const mic = $('#amic'); mic.hidden = false; mic.onclick = () => { const r = new Rec(); r.lang = navigator.language || 'en-US'; r.interimResults = true; mic.setAttribute('aria-pressed', 'true'); status('Listening…'); r.onresult = e => { $('#aq').value = [...e.results].map(x => x[0].transcript).join(''); }; r.onend = () => { mic.setAttribute('aria-pressed', 'false'); status(''); if ($('#aq').value.trim()) ask(); }; r.onerror = () => status('I could not hear that. Try typing instead.', true); r.start(); }; }
 
 // ---------- quiz ----------
 $('#quizzes').append(...Object.keys(QUIZ).map(k => { const b = btn(k, () => startQuiz(k), false); b.dataset.k = k; return el('li', {}, b); }));
 const best = store.get('best', {}), bests = () => $$('#quizzes button').forEach(b => { const n = best[b.dataset.k]; b.replaceChildren(b.dataset.k, ...(n == null ? [] : [el('small', { textContent: `Best ${n} of 10` })])); }); bests();
 const isIt = (it, p, q) => p && [].concat(q.sys).includes(p.sys) && (it[0] instanceof RegExp ? it[0].test(p.name) : p.name === it[0]);
-function startQuiz(k) {
-  press($$('#quizzes button'), b => b.dataset.k === k); const q = QUIZ[k], items = [...q.items]; for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
-  S.quiz = { k, q, items: items.slice(0, 10), i: 0, score: 0, tries: 0, done: false }; ask();
+function startQuiz(k, custom) {
+  press($$('#quizzes button'), b => b.dataset.k === k); const q = custom || QUIZ[k], items = [...q.items]; for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+  S.quiz = { k, q, items: items.slice(0, 10), i: 0, score: 0, tries: 0, done: false, custom: !!custom }; S.quiz.n = S.quiz.items.length; quizAsk();
 }
-function ask(msg) {
-  const z = S.quiz, b = $('#banner'); if (!msg) { z.tries = 0; z.done = false; S.on = new Set(DEPTHS[z.q.depth].on); S.ghost = new Set(DEPTHS[z.q.depth].ghost); S.sel = []; S.faint = false; S.only = null; refresh(); info(); if (small.matches) tab(''); }
-  const it = z.items[z.i], name = it[2] || it[0], go = el('div', { className: 'go' }), next = z.i === 9 ? 'See score' : 'Next'; if (z.done) { const n = btn(next, () => { z.i++; z.i > 9 ? score() : ask(); }); n.className = 'main'; go.append(n); } else go.append(btn('Show me', () => reveal('Here it is.')));
-  go.append(el('span', { textContent: `${z.i + 1} of 10, score ${z.score}` })); b.replaceChildren(el('b', { textContent: 'Find: ' + name }), el('p', { textContent: msg || `Hint: ${it[1]}.` }), go); b.hidden = false; if (!msg) v.look(REGIONS['Whole body'], [0.12, 0.04, 1]);
+function quizAsk(msg) {
+  const z = S.quiz, b = $('#banner'), d = z.items[z.i][3] ?? z.q.depth; if (!msg) { z.tries = 0; z.done = false; S.on = new Set(DEPTHS[d].on); S.ghost = new Set(DEPTHS[d].ghost); if (z.items[z.i][4]) S.on.add(z.items[z.i][4]); S.sel = []; S.faint = false; S.only = null; refresh(); info(); if (small.matches) tab(''); }
+  const it = z.items[z.i], name = it[2] || it[0], go = el('div', { className: 'go' }), next = z.i === z.n - 1 ? 'See score' : 'Next'; if (z.done) { const n = btn(next, () => { z.i++; z.i > z.n - 1 ? score() : quizAsk(); }); n.className = 'main'; go.append(n); } else go.append(btn('Show me', () => reveal('Here it is.')));
+  go.append(el('span', { textContent: `${z.i + 1} of ${z.n}, score ${z.score}` })); b.replaceChildren(el('b', { textContent: 'Find: ' + name, dir: 'auto' }), el('p', { textContent: msg || `Hint: ${it[1]}.`, dir: 'auto' }), go); b.hidden = false; if (!msg) v.look(REGIONS['Whole body'], [0.12, 0.04, 1]);
 }
-function reveal(msg) { const z = S.quiz, it = z.items[z.i]; z.done = true; S.sel = v.parts.filter(p => isIt(it, p, z.q)); S.faint = true; refresh(); ask(`${msg} ${note(S.sel[0])}`); fly(S.sel.filter(p => p.side !== 2).length ? S.sel.filter(p => p.side !== 2) : S.sel); }
+function reveal(msg) { const z = S.quiz, it = z.items[z.i]; z.done = true; S.sel = v.parts.filter(p => isIt(it, p, z.q)); S.faint = true; refresh(); quizAsk(`${msg} ${note(S.sel[0])}`); fly(S.sel.filter(p => p.side !== 2).length ? S.sel.filter(p => p.side !== 2) : S.sel); }
 function answer(p) {
   const z = S.quiz; if (!z || z.done || !p) return; const it = z.items[z.i];
-  if (isIt(it, p, z.q)) { if (!z.tries) z.score++; reveal(z.tries ? 'Yes, that is it.' : 'Correct.'); } else if (++z.tries > 1) reveal(`That was the ${full(p).toLowerCase()}. This is the right one.`); else { S.sel = [p]; refresh(); ask(`That is the ${full(p).toLowerCase()}. Try once more.`); }
+  if (isIt(it, p, z.q)) { if (!z.tries) z.score++; reveal(z.tries ? 'Yes, that is it.' : 'Correct.'); } else if (++z.tries > 1) reveal(`That was the ${full(p).toLowerCase()}. This is the right one.`); else { S.sel = [p]; refresh(); quizAsk(`That is the ${full(p).toLowerCase()}. Try once more.`); }
 }
-function score() { const z = S.quiz, record = z.score > (best[z.k] ?? -1); if (record) { best[z.k] = z.score; store.set('best', best); bests(); } const go = el('div', { className: 'go' }), n = btn('Play again', () => startQuiz(z.k)); n.className = 'main'; go.append(n); S.sel = []; S.faint = false; refresh(); v.look(REGIONS['Whole body'], [0.12, 0.04, 1]); $('#banner').replaceChildren(el('b', { textContent: `You got ${z.score} of 10 on the first try` }), el('p', { textContent: (record && z.score ? 'A new best. ' : '') + (z.score > 7 ? 'Strong work. Try another set.' : 'Use Explore to look again at the ones you missed, then have another go.') }), go); z.done = true; }
+function score() { const z = S.quiz, record = !z.custom && z.score > (best[z.k] ?? -1); if (record) { best[z.k] = z.score; store.set('best', best); bests(); } const go = el('div', { className: 'go' }), n = btn('Play again', () => z.custom ? startQuiz(z.k, z.q) : startQuiz(z.k)); n.className = 'main'; go.append(n); S.sel = []; S.faint = false; refresh(); v.look(REGIONS['Whole body'], [0.12, 0.04, 1]); $('#banner').replaceChildren(el('b', { textContent: `You got ${z.score} of ${z.n} on the first try` }), el('p', { textContent: (record && z.score ? 'A new best. ' : '') + (z.score > 7 ? 'Strong work. Try another set.' : 'Use Explore to look again at the ones you missed, then have another go.') }), go); z.done = true; }
 
 // ---------- start ----------
 const look = l => { if (l) document.documentElement.dataset.look = 'light'; else delete document.documentElement.dataset.look; $('#look').textContent = l ? 'Dark background' : 'Light background'; v.u.uDark.value = l ? 0 : 1; store.set('look', l ? 1 : 0); };

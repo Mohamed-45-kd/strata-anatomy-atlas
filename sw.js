@@ -1,7 +1,7 @@
 // Keeps the whole app on the device, so it opens with no internet.
 // Change DATA when you change anything in data/, vendor/ or icons/. Code files refresh by themselves when online.
 const DATA = 'strata-data-2', CODE = 'strata-code';
-const CODE_FILES = ["./", "index.html", "style.css", "app.js", "viewer.js", "content.js", "manifest.webmanifest"];
+const CODE_FILES = ["./", "index.html", "style.css", "app.js", "viewer.js", "content.js", "lessons.js", "manifest.webmanifest"];
 const DATA_FILES = [ "data/arteries.json", "data/atlas.json", "data/bones.json", "data/brain.json", "data/fascia.json", "data/heart.json", "data/joints.json", "data/lymph.json", "data/muscles.json", "data/near.json", "data/nerves.json", "data/organs.json", "data/repro.json", "data/senses.json", "data/skin.json", "data/veins.json", "vendor/OrbitControls.js", "vendor/fonts/alegreya-sans-latin-400-italic.woff2", "vendor/fonts/alegreya-sans-latin-400-normal.woff2", "vendor/fonts/alegreya-sans-latin-500-normal.woff2", "vendor/fonts/alegreya-sans-latin-700-normal.woff2", "vendor/fonts/alegreya-sans-latin-800-normal.woff2", "vendor/meshopt_decoder.js", "vendor/three.core.min.js", "vendor/three.module.min.js", "icons/icon-192.png", "icons/icon-256.png", "icons/icon-512.png" ];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
