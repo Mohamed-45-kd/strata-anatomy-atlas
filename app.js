@@ -358,11 +358,11 @@ async function ask(q) {
   busy = true; $('#ago').disabled = true; $('#askbox').setAttribute('aria-busy', 'true'); status('Planning your lesson on the body…');
   const slow = setTimeout(() => status('Choosing the parts to show you…'), 3500);
   try {
-    const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, level }) }), j = await r.json().catch(() => ({}));
+    const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, level }), signal: AbortSignal.timeout(70000) }), j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'The AI tutor could not answer just now.');
     if (!j.ok) return status(j.message || 'Try a question about the human body.', true);
     askOpen(false); playLesson({ ...j, ai: true });
-  } catch (e) { status(e.message + ' The ready lessons below still work.', true); }
+  } catch (e) { status((e.name === 'TimeoutError' ? 'The AI tutor took too long.' : e.message) + ' The ready lessons below still work.', true); }
   finally { clearTimeout(slow); busy = false; $('#ago').disabled = false; $('#askbox').removeAttribute('aria-busy'); }
 }
 $('#askform').onsubmit = e => { e.preventDefault(); ask(); };
