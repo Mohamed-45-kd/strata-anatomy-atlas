@@ -1,16 +1,51 @@
-# Strata anatomy atlas
+# Strata
 
-A 3D atlas of the human body that runs in any modern browser, with an AI tutor that teaches on the model. Plain HTML, CSS and JavaScript modules with Three.js, no build step, and one small server function for the tutor.
+**Ask anything about the human body, in any language. Strata's AI tutor answers by teaching on a real 3D body.**
 
-**Live:** https://strata-anatomy-atlas.vercel.app
+It peels the body to the right layer, turns the camera, lights up the exact structures, opens a beating heart or breathing lungs when that explains it best, reads every step aloud, then quizzes you on the body itself. Free, no account, and it runs in any modern browser.
 
-![Ask AI playing a lesson inside the heart](docs/lesson.png)
+**[Open Strata](https://strata-anatomy-atlas.vercel.app)** · Entered in ForgeHacks December 2026, AI + Education track
+
+![An AI lesson playing inside the heart](docs/heart-lesson.jpg)
+
+## What it does
+
+- **Ask AI, the 3D tutor.** Type or speak a question in any language. In about 30 seconds it becomes a guided lesson of several steps, played on the model, with a quiz and three follow-up questions at the end.
+- **It only points at real parts.** The AI may name only the 1,626 structures that exist in the 3D body, and the server checks every name before a lesson is sent. A step never highlights nothing.
+- **Kids, School or University.** One switch changes the depth of every explanation.
+- **Teaches in Somali, English and more.** A Somali question gets a Somali lesson, taught on the same body.
+- **Made for classrooms.** Share lesson puts the whole lesson in one link a teacher can send to a class. No accounts, no server storage.
+- **3,131 structures in 14 systems:** skin, fascia, muscles, joints and ligaments, skeleton, arteries, veins, heart, nerves, brain, eyes, organs, reproductive and lymphatic. Press any part to read what it is and what it does.
+- **Peel the body back** from skin to skeleton, or combine systems, hide parts, take one out and look at it alone.
+- **13 living close-ups:** a beating heart you can slow down or speed up, the heart cut open, a breathing chest, blood moving round the body, the brain, the skull taken apart, the eye, lungs, digestion, kidneys, the hand, the knee and the foot.
+- **6 joint movements** that show which muscles pull and which let go: bend the elbow, turn the palm, lift the thigh, bend the knee, move the foot, open the mouth.
+- **X-ray lens and split view** to see one system through another, and a Separate slider that pulls parts apart.
+- **Quizzes on the body:** bones, muscles and organs, plus a new quiz from every AI lesson. Your best scores are kept.
+- **Search in everyday words,** such as "kneecap" or "funny bone", and an 8-stop guided tour of the body.
+- **Read aloud** for every part, close-up and lesson step.
+- **Installs like an app and works offline,** including four ready lessons, one of them in Somali. Built for slow and costly mobile data.
+- **Every part has its own link,** for example [#left-femur](https://strata-anatomy-atlas.vercel.app/#left-femur) or [#beating-heart](https://strata-anatomy-atlas.vercel.app/#beating-heart).
+- **Safe by design.** It teaches and never diagnoses. Personal symptoms get general anatomy and a reminder to see a doctor or nurse. Off-topic questions are turned down kindly.
+
+## The AI tutor
+
+| | |
+| --- | --- |
+| ![Ask AI panel](docs/ask-ai.jpg) Ask in any language, by typing or speaking, at three levels | ![Somali lesson](docs/somali-lesson.jpg) The same tutor in Somali: Afarta qol, the four chambers |
+| ![Knee lesson](docs/knee-lesson.jpg) Why footballers hurt their knees: the body peeled to the skeleton, the ACL lit up | ![Lesson finished](docs/lesson-finished.jpg) Every lesson ends with a quiz, follow-up questions and a share link |
+
+## The 3D atlas
+
+| | |
+| --- | --- |
+| ![X-ray lens](docs/xray-lens.jpg) X-ray lens: the skeleton seen through the muscles | ![Skull taken apart](docs/skull-apart.jpg) The skull's 22 bones pulled apart and labelled |
+| ![Bend the knee](docs/bend-the-knee.jpg) Bend the knee: the muscles that pull and the ones that let go | ![Lesson quiz](docs/lesson-quiz.jpg) The quiz built from a lesson: find each part on the body |
 
 ## ForgeHacks December 2026
 
 Strata is entered in the **AI + Education** track. The atlas existed before the event. The AI tutor was built during it.
 
-**Before the event (first commit, 18 Dec 2026):** the 3D atlas. 3,131 structures in 12 systems, layers you peel back, search, living close-ups (beating heart, breathing chest, moving blood), joint movements, quizzes, a guided tour, and offline install.
+**Before the event (first commit, 18 Dec 2026):** the 3D atlas. 3,131 structures in 14 systems, layers you peel back, search, living close-ups (beating heart, breathing chest, moving blood), joint movements, quizzes, a guided tour, and offline install.
 
 **During the event (from 20 Dec 2026, 12:00 PM ET):** Ask AI, which turns any question into a guided lesson on the 3D body.
 
@@ -40,19 +75,12 @@ flowchart LR
   E --> F[Quiz on the body<br/>follow-ups, share link]
 ```
 
-## Ask AI: the 3D tutor
 
-Press **Ask AI** and ask anything about the body, in any language, by typing or speaking. The tutor answers by teaching on the model itself: it peels the body to the right layer, turns the camera, lights up the exact structures, opens a living close-up (beating heart, breathing chest) when that explains it best, and reads each step aloud. Every lesson ends with a quiz where you find the parts on the body, and follow-up questions to keep going.
+## Switch on the AI tutor
 
-- **Three levels:** Kids, School and University change the depth of the explanation.
-- **Teachers:** Share lesson copies a link that holds the whole lesson, so a class can open it with no account and no server.
-- **Offline:** four ready lessons (heart, knee, breathing, and one in Somali) play with no internet. Lessons you have asked for are kept on the device.
-- **Grounded in the model:** the AI may only point at the 1,626 structure names that exist in the 3D body (`api/_catalog.mjs`). The server checks every name before a lesson is sent, so a step never lands on nothing.
-- **Safe by design:** it teaches, it does not diagnose. Personal symptoms get general anatomy plus a reminder to see a doctor or nurse, and off-topic questions are turned down kindly.
+`api/ask.mjs` is a Vercel function. It sends the question to Google Gemini with a strict JSON schema (`api/_lesson.mjs`). The lesson comes back as steps of layer, region, view, close-up and parts, which the guided-tour engine in `app.js` plays.
 
-How it works: `api/ask.mjs` (a Vercel function) sends the question to Google Gemini with a strict JSON schema (`api/_lesson.mjs`). The lesson comes back as steps of layer, region, view, close-up and parts, which the existing guided-tour engine in `app.js` plays.
-
-To switch it on, add `GEMINI_API_KEY` in the Vercel project settings (Settings > Environment Variables). `GEMINI_MODEL` (default gemini-3.8-flash) and `GEMINI_FALLBACK` (default gemini-3.5-flash-lite) are optional. Try it locally with `GEMINI_API_KEY=... node tools/dev.mjs`, or with `FAKE_AI=1 node tools/dev.mjs` to test the interface with no key. After changing data/, run `node tools/make-catalog.mjs`.
+Add `GEMINI_API_KEY` in the Vercel project settings (Settings > Environment Variables). `GEMINI_MODEL` (default gemini-3.8-flash) and `GEMINI_FALLBACK` (default gemini-3.5-flash-lite) are optional. Try it locally with `GEMINI_API_KEY=... node tools/dev.mjs`, or with `FAKE_AI=1 node tools/dev.mjs` to test the interface with no key. After changing data/, run `node tools/make-catalog.mjs`.
 
 ## Run it
 
