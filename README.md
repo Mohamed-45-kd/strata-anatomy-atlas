@@ -1,6 +1,44 @@
 # Strata anatomy atlas
 
-A 3D atlas of the human body that runs in any modern browser. Plain HTML, CSS and JavaScript modules with Three.js. There is no build step and no server code.
+A 3D atlas of the human body that runs in any modern browser, with an AI tutor that teaches on the model. Plain HTML, CSS and JavaScript modules with Three.js, no build step, and one small server function for the tutor.
+
+**Live:** https://strata-anatomy-atlas.vercel.app
+
+![Ask AI playing a lesson inside the heart](docs/lesson.png)
+
+## ForgeHacks December 2026
+
+Strata is entered in the **AI + Education** track. The atlas existed before the event. The AI tutor was built during it.
+
+**Before the event (first commit, 18 Dec 2026):** the 3D atlas. 3,131 structures in 12 systems, layers you peel back, search, living close-ups (beating heart, breathing chest, moving blood), joint movements, quizzes, a guided tour, and offline install.
+
+**During the event (from 20 Dec 2026, 12:00 PM ET):** Ask AI, which turns any question into a guided lesson on the 3D body.
+
+| Added during ForgeHacks | Files |
+| --- | --- |
+| Server function that asks Gemini for a lesson in a strict JSON shape, with a fallback model and time limits | `api/ask.mjs`, `vercel.json` |
+| Lesson schema, teaching prompt, and the check that keeps every step on a real structure | `api/_lesson.mjs` |
+| List of the 1,626 structure names the AI may use, generated from the model | `api/_catalog.mjs`, `tools/make-catalog.mjs` |
+| Ask AI panel: any language, typing or voice, Kids / School / University levels | `index.html`, `style.css`, `app.js` |
+| Lessons played by the existing tour engine: layers, camera, highlighted parts, close-ups, read aloud | `app.js` |
+| A quiz built from each lesson, follow-up questions, and Share lesson (the whole lesson in one link) | `app.js` |
+| Four ready lessons that work offline, one of them in Somali | `lessons.js` |
+| Local test server, with a fake AI for testing without a key | `tools/dev.mjs` |
+
+The commit history shows the split: `ca94791` is the atlas, `a1b532b` and later commits are the tutor.
+
+### How a question becomes a lesson
+
+![Architecture](docs/architecture.png)
+
+```mermaid
+flowchart LR
+  A[Learner asks, any language<br/>typed or spoken, 3 levels] --> B[api/ask.mjs<br/>prompt with the 1,626 names<br/>strict JSON schema]
+  B --> C[Gemini 3.8 Flash<br/>fallback 3.5 Flash-Lite]
+  C --> D[Server check<br/>every part must exist<br/>in the 3D body]
+  D --> E[Tour engine<br/>layer, camera, highlights,<br/>close-up, voice]
+  E --> F[Quiz on the body<br/>follow-ups, share link]
+```
 
 ## Ask AI: the 3D tutor
 
@@ -14,7 +52,7 @@ Press **Ask AI** and ask anything about the body, in any language, by typing or 
 
 How it works: `api/ask.mjs` (a Vercel function) sends the question to Google Gemini with a strict JSON schema (`api/_lesson.mjs`). The lesson comes back as steps of layer, region, view, close-up and parts, which the existing guided-tour engine in `app.js` plays.
 
-To switch it on, add `GEMINI_API_KEY` in the Vercel project settings (Settings > Environment Variables). `GEMINI_MODEL` is optional. Try it locally with `GEMINI_API_KEY=... node tools/dev.mjs`, or with `FAKE_AI=1 node tools/dev.mjs` to test the interface with no key. After changing data/, run `node tools/make-catalog.mjs`.
+To switch it on, add `GEMINI_API_KEY` in the Vercel project settings (Settings > Environment Variables). `GEMINI_MODEL` (default gemini-3.8-flash) and `GEMINI_FALLBACK` (default gemini-3.5-flash-lite) are optional. Try it locally with `GEMINI_API_KEY=... node tools/dev.mjs`, or with `FAKE_AI=1 node tools/dev.mjs` to test the interface with no key. After changing data/, run `node tools/make-catalog.mjs`.
 
 ## Run it
 
@@ -24,7 +62,7 @@ Then open the address it prints. Opening index.html directly from disk does not 
 
 ## Put it online
 
-It is a static site. With Vercel, either import the folder from GitHub (framework "Other", empty build command) or run `npx vercel --prod` inside this folder.
+It is a static site plus one function in api/. With Vercel, either import the folder from GitHub (framework "Other", empty build command) or run `npx vercel --prod` inside this folder. Then add GEMINI_API_KEY as above for the tutor; the atlas works without it.
 
 ## Install it as an app
 
