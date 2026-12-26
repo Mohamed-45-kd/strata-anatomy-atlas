@@ -23,31 +23,46 @@ export default async function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'local';
   if (tooMany(ip)) return res.status(429).json({ error: 'Too many questions for now. Try again in a little while.' });
 
-  // The main model gets 35 s; if it is slow or fails, a faster model gets the time that is left.
+  // If the main model has not answered after 8 s, or fails sooner, a faster model starts beside it and the first good lesson wins.
+  // Overload errors usually pass in seconds, so the faster model gets three tries.
   // Every answer comes back well inside the 60 s limit set in vercel.json.
-  const start = Date.now();
-  for (const [model, ms] of [[MODEL, 35000], [FALLBACK, 20000]]) {
+  const start = Date.now(), stop = new AbortController();
+  const lessonFrom = async (model, ms) => {
     try {
-      const text = await gemini(key, model, level, question, ms);
-      const lesson = check(JSON.parse(text));
+      const lesson = check(JSON.parse(await gemini(key, model, level, question, ms, stop.signal)));
       console.log('gemini', model, 'ok', Date.now() - start, 'ms');
-      return res.status(200).json({ ...lesson, question, level });
+      return lesson;
     } catch (e) {
       console.error('gemini', model, 'failed after', Date.now() - start, 'ms:', e.message);
+      throw e;
     }
-  }
+  };
+  const pause = ms => new Promise(r => setTimeout(r, ms)), main = lessonFrom(MODEL, 45000);
+  const backup = (async () => {
+    await Promise.race([main.catch(() => {}), pause(8000)]);
+    for (let left = 2; ; left--) {
+      stop.signal.throwIfAborted();
+      try { return await lessonFrom(FALLBACK, 12000); } catch (e) { if (!left) throw e; }
+      await pause(2000);
+    }
+  })();
+  try {
+    const lesson = await Promise.any([main, backup]);
+    stop.abort();
+    return res.status(200).json({ ...lesson, question, level });
+  } catch { /* both models failed, and both reasons are logged above */ }
   return res.status(502).json({ error: 'The AI tutor is busy. Try again in a moment.' });
 }
 
 // One call to Gemini. Thinking is kept low: a lesson needs care with names, not long reasoning,
 // and the default level made answers take minutes. If a model refuses the thinking setting, ask again without it.
-async function gemini(key, model, level, question, ms) {
+async function gemini(key, model, level, question, ms, stop) {
   const until = Date.now() + ms;
   for (const thinking of [true, false]) {
     const left = until - Date.now();
     if (left < 3000) throw new Error('out of time');
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, signal: AbortSignal.timeout(left),
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, signal: AbortSignal.any([AbortSignal.timeout(left), stop]),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: prompt(level) }] },
         contents: [{ role: 'user', parts: [{ text: question }] }],
